@@ -4,8 +4,6 @@ A lightweight, single-page finance tracker for Revolut and Bank Hapoalim exports
 
 **Live app → [avitalboas-dev.github.io/family-finance](https://avitalboas-dev.github.io/family-finance/)**
 
-![Spending by category](docs/screenshots/overview.png)
-
 <sub>Screenshots use made-up demo data.</sub>
 
 ---
@@ -21,10 +19,12 @@ A lightweight, single-page finance tracker for Revolut and Bank Hapoalim exports
 
 ## Features
 
-**Overview tab**
-- Spending breakdown by category with bar chart
-- Income breakdown by category
-- Click any category row to jump to the Transactions tab filtered by that category
+**Month tab** (opens first)
+- One month at a time, with previous / next arrows; starts on the last full month
+- Spent, Income, Saved and Left over, per currency
+- Spending by category, each compared with its 3-month average when there is enough data
+- Expand a category to see its transactions and change their category
+- Savings and income by category, collapsed
 
 **Trends tab**
 - Monthly flow chart showing income vs. spending over time
@@ -43,7 +43,7 @@ A lightweight, single-page finance tracker for Revolut and Bank Hapoalim exports
 - "↗ View trend" shortcut button appears when a category filter is active
 
 **Top bar**
-- Period selector (last 3 months default; also last 6 months, all time, individual months, custom range) — always on the far right
+- Period selector on the Trends and Transactions tabs (last 3 months default; also last 6 months, all time, individual months, custom range) — always on the far right
 - Source switcher (All / Revolut / Hapoalim) — period selection is preserved when switching
 - **+ Add bank file** and **Clear data** — visible after first upload
 
