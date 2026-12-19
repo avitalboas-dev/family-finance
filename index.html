@@ -137,7 +137,7 @@
   .month-head{display:grid;grid-template-columns:minmax(0,1fr) 120px 100px 90px;gap:10px;padding:0 8px 6px;}
   .month-head span:nth-child(n+3){text-align:right;}
   .month-tx{
-    display:grid;grid-template-columns:64px minmax(0,1fr) auto 100px 10px;gap:10px;align-items:center;
+    display:grid;grid-template-columns:64px minmax(0,1fr) auto 100px 14px;gap:10px;align-items:center;
     width:100%;padding:8px 8px 8px 30px;background:none;border:0;border-radius:var(--r-sm);
     font-family:inherit;font-size:12px;color:var(--ink);text-align:left;cursor:pointer;
   }
@@ -156,6 +156,9 @@
   .picker-option{display:block;width:100%;padding:9px 14px;background:none;border:0;font-family:inherit;font-size:13px;color:var(--ink);text-align:left;cursor:pointer;}
   .picker-option:hover{background:var(--bg);}
   .picker-option[aria-current="true"]{color:var(--accent);font-weight:600;}
+  .picker-details{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;padding:14px;font-size:12px;border-bottom:1px solid var(--border);}
+  .picker-details dt{color:var(--ink2);}
+  .picker-details dd{overflow-wrap:anywhere;}
   .picker .cat-new-input{border-top:1px solid var(--border);border-bottom:0;}
   .toast{
     position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:200;
@@ -392,7 +395,7 @@
     .month-bar{display:none;}
     .month-row,.month-head{grid-template-columns:minmax(0,1fr) auto 64px;}
     .month-head span:nth-child(2){display:none;}
-    .month-tx{grid-template-columns:48px minmax(0,1fr) auto auto 8px;gap:8px;padding:11px 4px;}
+    .month-tx{grid-template-columns:48px minmax(0,1fr) auto auto 14px;gap:8px;padding:11px 4px;}
     .picker{width:100%;max-width:100%;max-height:75vh;margin:auto 0 0;border-radius:var(--r) var(--r) 0 0;}
     .picker-option{padding:13px 16px;font-size:15px;}
   }
@@ -444,7 +447,7 @@
 
 <input type="file" id="file-input" accept=".csv,.xlsx,.xls" style="display:none">
 
-<dialog class="picker" id="picker" aria-labelledby="picker-title" onclick="if (event.target === this) this.close()"></dialog>
+<dialog class="picker" id="picker" aria-labelledby="picker-title" onclick="if (event.target === this) this.close()" onclose="if (pickerRow && pickerRow.isConnected) pickerRow.focus()"></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <div id="dashboard">
@@ -1287,12 +1290,12 @@ function renderMonth() {
             var n = monthTx.push(t) - 1;
             var auto = t.autoFrom !== undefined ? '<span class="month-auto" title="Categorised automatically">auto</span>' : '<span></span>';
             var date = new Date(t.date.slice(0, 10) + 'T00:00:00').toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
-            return '<button class="month-tx" aria-haspopup="dialog" onclick="openPicker(this,' + n + ')">' +
+            return '<button class="month-tx" aria-haspopup="dialog" onclick="openRowMenu(this,' + n + ')">' +
               '<span class="month-tx-date">' + date + '</span>' +
               '<span class="month-tx-desc" dir="auto">' + escHtml(t.desc) + '</span>' +
               auto +
               '<span class="month-amt">' + fmtAmt(Math.abs(t.amount), cur) + '</span>' +
-              '<span class="month-tx-go" aria-hidden="true">›</span>' +
+              '<span class="month-tx-go" aria-hidden="true">⋯</span>' +
             '</button>';
           }).join('') + '</div>';
       }).join('');
@@ -1328,39 +1331,85 @@ function renderMonth() {
 
 // ─── MONTH VIEW: CATEGORY PICKER ─────────────────────────────────────────────
 var pickerTx   = null;
+var pickerRow  = null;
 var lastMove   = null;
 var toastTimer = null;
 
-function openPicker(row, n) {
+// One dialog serves the row menu, the category list and the details.
+function openRowMenu(row, n) {
   pickerTx = monthTx[n];
+  pickerRow = row;
+  showRowMenu();
+}
+
+function showPicker(body, focusSelector) {
   var dlg = document.getElementById('picker');
   var cur = pickerTx.currency || 'EUR';
-  var cats = getCatList(pickerTx.source);
   dlg.innerHTML =
     '<div class="picker-head"><div style="flex:1;min-width:0">' +
       '<h3 id="picker-title" dir="auto">' + escHtml(pickerTx.desc) + '</h3>' +
       '<p>' + fmtDate(pickerTx.date.slice(0, 10)) + ' · ' + fmtAmt(pickerTx.amount, cur) + '</p>' +
     '</div><button class="ghost-btn" onclick="document.getElementById(\'picker\').close()" aria-label="Close">✕</button></div>' +
-    cats.map(function(c, i) {
+    body;
+  if (!dlg.open) dlg.showModal();
+  placePicker();
+  var first = dlg.querySelector(focusSelector);
+  if (first) first.focus();
+}
+
+// Beside the row on a wide screen; on a phone the CSS pins it to the bottom.
+function placePicker() {
+  var dlg = document.getElementById('picker');
+  dlg.style.cssText = '';
+  if (window.innerWidth <= 640) return;
+  var r = pickerRow.getBoundingClientRect();
+  dlg.style.margin = '0';
+  dlg.style.left = Math.max(8, r.right - dlg.offsetWidth - 120) + 'px';
+  dlg.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - dlg.offsetHeight - 8)) + 'px';
+  dlg.style.right = 'auto';
+  dlg.style.bottom = 'auto';
+}
+
+function showRowMenu() {
+  showPicker(
+    '<button class="picker-option" onclick="showCategories()">Edit category</button>' +
+    '<button class="picker-option" onclick="showDetails()">View details</button>',
+    '.picker-option');
+}
+
+function showCategories() {
+  showPicker(
+    getCatList(pickerTx.source).map(function(c, i) {
       var isCur = c === pickerTx.category;
       return '<button class="picker-option" aria-current="' + isCur + '" onclick="moveTo(getCatList(pickerTx.source)[' + i + '])">' +
         escHtml(c) + (isCur ? ' ✓' : '') + '</button>';
     }).join('') +
     '<form class="cat-new-input" onsubmit="addFromPicker(event)">' +
       '<input id="picker-new" type="text" aria-label="New category" placeholder="' + (pickerTx.source === 'hapoalim' ? 'קטגוריה חדשה…' : 'New category…') + '">' +
-      '<button>Add</button></form>';
-  dlg.showModal();
+      '<button>Add</button></form>',
+    '.picker-option[aria-current="true"], .picker-option');
+}
 
-  // Beside the row on a wide screen; on a phone the CSS pins it to the bottom.
-  dlg.style.cssText = '';
-  if (window.innerWidth > 640) {
-    var r = row.getBoundingClientRect();
-    dlg.style.margin = '0';
-    dlg.style.left = Math.max(8, r.right - dlg.offsetWidth - 120) + 'px';
-    dlg.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - dlg.offsetHeight - 8)) + 'px';
-    dlg.style.right = 'auto';
-    dlg.style.bottom = 'auto';
-  }
+function showDetails() {
+  var t = pickerTx;
+  var cur = t.currency || 'EUR';
+  var time = (t.date.match(/[ T](\d{2}:\d{2})/) || [])[1];
+  var others = allTx.filter(function(x) { return x !== t && x.key === t.key; }).length;
+  var rows = [
+    ['Description', t.desc],
+    ['Date', fmtDate(t.date.slice(0, 10)) + (time && time !== '00:00' ? ', ' + time : '')],
+    ['Amount', (t.amount > 0 ? '+' : '–') + fmtAmt(t.amount, cur) + ' ' + cur],
+    ['Bank', t.source === 'hapoalim' ? 'Hapoalim' : 'Revolut'],
+    ['Category', t.category],
+    ['Set', catOverrides[t.key] ? 'By you' : t.autoFrom !== undefined ? 'Automatically' : 'On import'],
+    ['Matching', others + ' other transaction' + (others === 1 ? '' : 's')]
+  ];
+  showPicker(
+    '<dl class="picker-details">' + rows.map(function(r) {
+      return '<dt>' + r[0] + '</dt><dd dir="auto">' + escHtml(r[1]) + '</dd>';
+    }).join('') + '</dl>' +
+    '<button class="picker-option" onclick="showRowMenu()">‹ Back</button>',
+    '.picker-option');
 }
 
 function addFromPicker(ev) {

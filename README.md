@@ -23,7 +23,7 @@ A lightweight, single-page finance tracker for Revolut and Bank Hapoalim exports
 - One month at a time, with previous / next arrows; starts on the last full month
 - Spent, Income, Saved and Left over, per currency
 - Spending by category, each compared with its 3-month average when there is enough data
-- Expand a category to see its transactions and change their category
+- Expand a category to see its transactions; each row has a menu to edit the category or view details
 - Savings and income by category, collapsed
 
 **Trends tab**
