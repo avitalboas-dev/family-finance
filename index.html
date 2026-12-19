@@ -301,6 +301,7 @@
   }
   .cat-tag:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg);box-shadow:0 2px 6px rgba(0,0,0,0.12);}
   .cat-tag.custom{border-color:var(--ink2);background:var(--card);color:var(--ink);}
+  .cat-tag.auto{border-style:dashed;}
   .pencil{font-size:11px;opacity:0.6;}
   .cat-dropdown{
     position:absolute;top:calc(100% + 4px);left:0;z-index:100;
@@ -665,6 +666,7 @@ function bootstrapCustomCats() {
     var keys = Object.keys(data);
     for (var i = 0; i < keys.length; i++) catOverrides[keys[i]] = data[keys[i]];
     persistOverrides();
+    if (allTx.length) { bootstrapCustomCats(); renderDashboard(getViewTxs()); }
     var el = document.getElementById('cat-load-status');
     if (el && keys.length > 0) {
       el.textContent = '✓ Loaded ' + keys.length + ' saved categories';
@@ -679,6 +681,7 @@ function bootstrapCustomCats() {
         var keys = Object.keys(data);
         for (var i = 0; i < keys.length; i++) catOverrides[keys[i]] = data[keys[i]];
         persistOverrides();
+        if (allTx.length) { bootstrapCustomCats(); renderDashboard(getViewTxs()); }
       })
       .catch(function() {});
   });
@@ -905,6 +908,57 @@ function guessHapoalimCategory(op, details) {
   return 'אחר';
 }
 
+// ─── AUTO-CATEGORISE "OTHER" ─────────────────────────────────────────────────
+// Fills Other / אחר from saved choices with a similar description, then the
+// keyword rules. Results are recomputed on each render and never saved, so a
+// manual choice always wins and a wrong match leaves nothing behind.
+function normalizeDesc(desc) {
+  var words = String(desc).toLowerCase()
+    .replace(/בע["״']מ/g, ' ')
+    .split(/[^\p{L}\p{N}&]+/u)
+    .filter(function(w) { return w && !/\d{3,}/.test(w) && !/^\d+$/.test(w); });
+  while (words.length > 1 && /^(ltd|limited|plc|dac|inc|llc)$/.test(words[words.length - 1])) words.pop();
+  return words.join(' ');
+}
+
+// Category of the closest saved choice, or null if there is none or they disagree.
+// Closest = same normalised description, else the longest saved description of
+// two or more words that this one starts with.
+function findSimilarCategory(t) {
+  var dir = t.key.slice(t.key.lastIndexOf('|') + 1);
+  var name = normalizeDesc(t.desc);
+  var cats = getCatList(t.source);
+  var best = 0, found = null;
+  Object.keys(catOverrides).forEach(function(key) {
+    var cut = key.lastIndexOf('|');
+    var cat = catOverrides[key];
+    if (key.slice(cut + 1) !== dir || cat === 'Other' || cat === 'אחר' || cats.indexOf(cat) === -1) return;
+    var known = normalizeDesc(key.slice(0, cut));
+    if (!known) return;
+    var score = 0;
+    if (known === name) score = Infinity;
+    else if (known.indexOf(' ') > 0 && name.indexOf(known + ' ') === 0) score = known.length;
+    if (!score || score < best) return;
+    if (score > best) { best = score; found = cat; }
+    else if (found !== cat) found = null;
+  });
+  return found;
+}
+
+function autoCategorise(txs) {
+  txs.forEach(function(t) {
+    if (t.autoFrom !== undefined) { t.category = t.autoFrom; delete t.autoFrom; }
+    if (catOverrides[t.key]) { t.category = catOverrides[t.key]; return; }
+    var hapoalim = t.source === 'hapoalim';
+    if (t.category !== (hapoalim ? 'אחר' : 'Other')) return;
+    var cat = findSimilarCategory(t) ||
+      (hapoalim ? guessHapoalimCategory(t.desc, '') : guessCategory(t.desc, ''));
+    if (cat === t.category) return;
+    t.autoFrom = t.category;
+    t.category = cat;
+  });
+}
+
 // ─── SOURCE FILTER ────────────────────────────────────────────────────────────
 function setSource(src) {
   activeSource = src;
@@ -1005,6 +1059,8 @@ function getViewTxs() {
 
 // ─── RENDER DASHBOARD ─────────────────────────────────────────────────────────
 function renderDashboard(txs) {
+  autoCategorise(allTx);
+
   var currencies = {};
   for (var i = 0; i < txs.length; i++) currencies[txs[i].currency || 'EUR'] = true;
   var curList = Object.keys(currencies);
@@ -1579,7 +1635,8 @@ function renderTxs(txs, cur) {
   for (var i = 0; i < visible.length; i++) {
     var t = visible[i];
     var isCredit  = t.amount > 0;
-    var customCls = catOverrides[t.key] ? ' custom' : '';
+    var customCls = catOverrides[t.key] ? ' custom' : (t.autoFrom !== undefined ? ' auto' : '');
+    var autoTitle = t.autoFrom !== undefined ? ' title="Categorised automatically. Click to change."' : '';
     var m = catMeta(t.category);
     var initial = t.category ? t.category.slice(0,1).toUpperCase() : '?';
     var isFlagged = !!txFlags[getTxId(t)];
@@ -1589,7 +1646,7 @@ function renderTxs(txs, cur) {
       '<td class="tx-date">' + fmtDate(t.date.slice(0,10)) + '</td>' +
       '<td class="tx-desc">' + highlight(t.desc, q) + '</td>' +
       '<td class="cat-cell" id="cc' + i + '">' +
-        '<span class="cat-tag' + customCls + '" onclick="openCatEditor(event,\'' + escAttr(t.key) + '\',' + i + ',\'' + escAttr(t.category) + '\',\'' + (t.source || 'revolut') + '\')">' +
+        '<span class="cat-tag' + customCls + '"' + autoTitle + ' onclick="openCatEditor(event,\'' + escAttr(t.key) + '\',' + i + ',\'' + escAttr(t.category) + '\',\'' + (t.source || 'revolut') + '\')">' +
           escHtml(t.category) + ' <span class="pencil">✎</span>' +
         '</span>' +
       '</td>' +
