@@ -1306,14 +1306,14 @@ function renderMonth() {
     }
 
     var left = totals.income - totals.spent - totals.saved;
-    function card(label, value) {
-      return '<div class="summary-card"><div class="label">' + label + '</div><div class="amount">' + value + '</div></div>';
+    function card(label, value, tone) {
+      return '<div class="summary-card"><div class="label">' + label + '</div><div class="amount ' + (tone || '') + '">' + value + '</div></div>';
     }
     html += '<div class="month-summary">' +
-        card('Spent', fmtShort(totals.spent, cur)) +
-        card('Income', fmtShort(totals.income, cur)) +
+        card('Spent', fmtShort(totals.spent, cur), 'out') +
+        card('Income', fmtShort(totals.income, cur), 'in') +
         card('Saved', fmtShort(totals.saved, cur)) +
-        card('Left over', (left < 0 ? '–' : '') + fmtShort(Math.abs(left), cur)) +
+        card('Left over', (left < 0 ? '–' : '+') + fmtShort(Math.abs(left), cur), left < 0 ? 'out' : 'in') +
       '</div>' +
       '<div class="panel month-panel">' +
         '<div class="month-head"><span>Spending by category</span><span>Share</span><span>Total</span><span>' + (comparable ? 'vs 3-mo avg' : '') + '</span></div>' +
