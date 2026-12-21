@@ -825,6 +825,7 @@ function parseCSV(text) {
     var typeCol = findCol('type');
     var catCol  = findCol('category');
     var curCol  = findCol('currency', 'orig currency', 'payment currency');
+    var stateCol = headers.indexOf('state');   // Revolut: COMPLETED, PENDING, REVERTED, DECLINED, FAILED
 
     if (dateCol < 0) { alert('Could not find a Date column.\n\nHeaders found: ' + headers.join(', ')); return; }
     if (amtCol  < 0) { alert('Could not find an Amount column.\n\nHeaders found: ' + headers.join(', ')); return; }
@@ -839,6 +840,10 @@ function parseCSV(text) {
       var rawAmt = row[amtCol] ? row[amtCol].replace(/^"|"$/g,'').trim() : '';
       var amt = parseFloat(rawAmt.replace(/[^0-9.\-]/g, ''));
       if (isNaN(amt)) continue;
+
+      // Cancelled payments never left the account, so they don't count.
+      var state = stateCol >= 0 && row[stateCol] ? row[stateCol].replace(/^"|"$/g,'').trim().toUpperCase() : '';
+      if (state === 'REVERTED' || state === 'DECLINED' || state === 'FAILED') continue;
 
       var date = row[dateCol] ? row[dateCol].replace(/^"|"$/g,'').trim() : '';
       var desc = descCol >= 0 && row[descCol] ? row[descCol].replace(/^"|"$/g,'').trim() : '';
