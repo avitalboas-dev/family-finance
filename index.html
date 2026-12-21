@@ -1156,7 +1156,7 @@ function renderDashboard(txs) {
 }
 
 // ─── MONTH VIEW ───────────────────────────────────────────────────────────────
-var monthChosen = null;   // set by the arrows; otherwise the last full month
+var monthChosen = null;   // set by the arrows; otherwise this month, else the last full month
 var monthOpen   = {};     // expanded category rows
 var monthTx     = [];     // transactions drawn in the view, by row number
 
@@ -1220,6 +1220,8 @@ function dataMonths() {
 
 function currentMonth(months) {
   if (months.indexOf(monthChosen) >= 0) return monthChosen;
+  // Open on the month in progress when there is data for it.
+  if (months.indexOf(thisMonth()) >= 0) return thisMonth();
   var pool = sourcePool();
   for (var i = months.length - 1; i >= 0; i--) if (isFullMonth(pool, months[i])) return months[i];
   return months[months.length - 1];
