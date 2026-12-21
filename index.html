@@ -1400,6 +1400,7 @@ function renderMonth() {
 
     // Trend, what changed by merchant, and transactions per month (#32).
     function drillDown(id, cat, txs) {
+      id = month + '|' + id;   // filters and chips belong to the month they were set in
       var st = monthDrill[id] || {};
       var months = previous.slice().reverse().concat([month]);
       var shown = months.indexOf(st.m) >= 0 ? st.m : month;
@@ -1441,6 +1442,7 @@ function renderMonth() {
         var e = merch[k]; e.key = k; e.avg = e.before / 3; e.diff = e.now - e.avg; return e;
       }).filter(function(e) { return Math.round(e.diff) !== 0; })
         .sort(function(a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
+      if (st.merch && !merch[st.merch]) st.merch = undefined;   // never filter on a merchant that isn't listed
       var limit = st.all ? list.length : 5;
       var changed = list.slice(0, limit).map(function(e) {
         var isNew = e.avg <= 0;
