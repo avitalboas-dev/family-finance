@@ -159,9 +159,8 @@
   .drill-amt.up{color:var(--accent);}
   .drill-amt.down{color:var(--green);}
   .drill-more{align-self:flex-start;background:none;border:0;padding:6px;font:inherit;font-size:12px;color:var(--accent);cursor:pointer;}
-  .drill-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;}
-  .drill-chip{font:inherit;font-size:12px;padding:4px 11px;border-radius:12px;border:1px solid var(--border2);background:none;color:var(--ink);cursor:pointer;min-height:28px;}
-  .drill-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--card);}
+  .drill-note{padding:10px 8px 4px 24px;}
+  .drill-month{display:flex;justify-content:space-between;padding:10px 8px 4px 24px;font-size:12px;font-weight:600;color:var(--ink2);border-top:1px solid var(--border);}
   .month-head{display:grid;grid-template-columns:minmax(0,1fr) 120px 100px 90px;gap:10px;padding:0 8px 6px;}
   .month-head span:nth-child(n+3){text-align:right;}
   .month-tx{
@@ -1400,10 +1399,9 @@ function renderMonth() {
 
     // Trend, what changed by merchant, and transactions per month (#32).
     function drillDown(id, cat, txs) {
-      id = month + '|' + id;   // filters and chips belong to the month they were set in
+      id = month + '|' + id;   // a merchant filter belongs to the month it was set in
       var st = monthDrill[id] || {};
       var months = previous.slice().reverse().concat([month]);
-      var shown = months.indexOf(st.m) >= 0 ? st.m : month;
       var paced = function(t) { return !inProgress || +t.date.slice(8, 10) <= paceDay; };
       var older = (pastTx[cat] || []);
 
@@ -1462,22 +1460,25 @@ function renderMonth() {
       }
       if (!changed) changed = '<div class="drill-sub">No change by merchant</div>';
 
-      // Transactions for the chosen month, optionally one merchant
-      var chips = months.slice().reverse().map(function(m) {
-        var on = m === shown;
-        return '<button class="drill-chip" aria-pressed="' + on + '" data-drill="' + escAttr(id) + '" data-k="m" data-v="' + m +
-          '" data-focus="' + escAttr(id + '|c|' + m) + '" onclick="drillSet(this)">' + short(m) + '</button>';
-      }).join('');
-      var rowsTx = (shown === month ? txs : older.filter(function(t) { return t.date.slice(0, 7) === shown; })
-        .sort(function(a, b) { return b.date.localeCompare(a.date); }))
-        .filter(function(t) { return !st.merch || merchantKey(t.desc) === st.merch; });
-      var filterNote = st.merch && merch[st.merch]
-        ? '<div class="drill-sub">Showing ' + escHtml(merch[st.merch].name) + ' only · tap it again to clear</div>' : '';
+      // This month's transactions; with a merchant picked, that merchant across all 4 months.
+      var body;
+      if (st.merch) {
+        var all4 = txs.concat(older).filter(function(t) { return merchantKey(t.desc) === st.merch; });
+        body = '<div class="drill-sub drill-note">' + escHtml(merch[st.merch].name) + ' · full months · tap it again to clear</div>' +
+          months.slice().reverse().map(function(m) {
+            var inM = all4.filter(function(t) { return t.date.slice(0, 7) === m; })
+              .sort(function(a, b) { return b.date.localeCompare(a.date); });
+            var tot = inM.reduce(function(a, t) { return a + Math.abs(t.amount); }, 0);
+            return '<div class="drill-month"><span>' + short(m) + (m === month && inProgress ? ' so far' : '') + '</span><span>' +
+                (inM.length ? fmtShort(tot, cur) : 'Nothing') + '</span></div>' + (inM.length ? txList(inM) : '');
+          }).join('');
+      } else {
+        body = txList(txs);
+      }
 
       return '<div class="drill">' + trend +
-        '<div class="drill-sub" style="margin-top:12px">What changed</div><div class="drill-list">' + changed + '</div>' +
-        '<div class="drill-chips"><span class="drill-sub">Transactions:</span>' + chips + '</div>' + filterNote +
-        '</div>' + txList(rowsTx);
+        '<div class="drill-sub" style="margin-top:12px">What changed · tap a merchant to see its history</div><div class="drill-list">' + changed + '</div>' +
+        '</div>' + body;
     }
 
     function section(sec, title) {
